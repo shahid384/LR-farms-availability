@@ -598,7 +598,7 @@ function renderOrders(){
       <div class="ohead"><div><h3>${esc(o.customer)}</h3><div class="ometa">${fmtDate(o.date)}${o.phone?" · "+esc(o.phone):""} · <span class="num">${tot}</span> bunches${stamp}</div></div><span class="pill ${esc(st)}">${esc(st)}</span></div>
       ${orderTable(o, name)}
       ${o.note?`<div class="ometa">${esc(o.note)}</div>`:""}
-      ${acts?`<div class="oactions">${acts}</div>`:""}
+      ${canWrite?`<div class="oactions">${acts}<button type="button" class="btn ghost" data-copy="${id}">Copy for WhatsApp</button></div>`:""}
     </div>`;
   }).join("");
 }
@@ -732,7 +732,34 @@ $("#orderForm").addEventListener("submit", async e => {
   $("#saveOrder").disabled = false;
 });
 $("#ofilters").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if(!b) return; filter = b.dataset.f; document.querySelectorAll("#ofilters button").forEach(x=>x.setAttribute("aria-pressed", x===b)); renderOrders(); });
+function orderText(o){
+  const nm = id => varieties.find(v => v.id === id)?.name || id;
+  const its = o.items || [], gs = GRADES.filter(g => its.some(it => String(it.g) === String(g)));
+  const ids = []; its.forEach(it => { if (!ids.includes(it.v)) ids.push(it.v); });
+  const cell = (v, g) => its.filter(it => it.v === v && String(it.g) === String(g)).reduce((a, it) => a + (Number(it.q) || 0), 0);
+  const w = Math.min(14, Math.max(7, ...ids.map(v => nm(v).length)));
+  const col = x => String(x).padStart(5);
+  const lines = [`*${(settings.title || "").toUpperCase()} – ORDER*`, `${o.customer} · ${fmtDate(o.date)}`];
+  if (o.phone) lines.push("Phone: " + o.phone);
+  lines.push("", "```", "Variety".padEnd(w) + gs.map(g => col(g + "+")).join(""));
+  ids.forEach(v => lines.push(nm(v).slice(0, w).padEnd(w) + gs.map(g => col(cell(v, g) || "-")).join("")));
+  lines.push("TOTAL".padEnd(w) + gs.map(g => col(ids.reduce((a, v) => a + cell(v, g), 0))).join("") + "  = " + orderQty(o), "```");
+  if (o.note) lines.push("", "Note: " + o.note);
+  return lines.join("\n");
+}
+async function copyToClipboard(t){
+  try{ await navigator.clipboard.writeText(t); return true; }catch(e){}
+  try{ const ta = document.createElement("textarea"); ta.value = t; ta.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); return ok; }catch(e){ return false; }
+}
 $("#olist").addEventListener("click", async e => {
+  const cp = e.target.closest("[data-copy]");
+  if (cp){
+    const o = orders.find(x => x.id === cp.dataset.copy); if (!o) return;
+    const ok = await copyToClipboard(orderText(o));
+    cp.textContent = ok ? "Copied ✓" : "Couldn't copy";
+    setTimeout(() => { cp.textContent = "Copy for WhatsApp"; }, 1800);
+    return;
+  }
   const b = e.target.closest("[data-act]"); if(!b || !db) return; b.disabled = true;
   const act = b.dataset.act, upd = { status: act };
   if (act === "processing") upd.processingAt = Date.now();
