@@ -738,12 +738,12 @@ function orderText(o){
   const ids = []; its.forEach(it => { if (!ids.includes(it.v)) ids.push(it.v); });
   const cell = (v, g) => its.filter(it => it.v === v && String(it.g) === String(g)).reduce((a, it) => a + (Number(it.q) || 0), 0);
   const w = Math.min(14, Math.max(7, ...ids.map(v => nm(v).length)));
-  const col = x => String(x).padStart(5);
+  const col = x => String(x).padStart(5), tcol = x => String(x).padStart(7);
   const lines = [`*${(settings.title || "").toUpperCase()} – ORDER*`, `${o.customer} · ${fmtDate(o.date)}`];
   if (o.phone) lines.push("Phone: " + o.phone);
-  lines.push("", "```", "Variety".padEnd(w) + gs.map(g => col(g + "+")).join(""));
-  ids.forEach(v => lines.push(nm(v).slice(0, w).padEnd(w) + gs.map(g => col(cell(v, g) || "-")).join("")));
-  lines.push("TOTAL".padEnd(w) + gs.map(g => col(ids.reduce((a, v) => a + cell(v, g), 0))).join("") + "  = " + orderQty(o), "```");
+  lines.push("", "```", "Variety".padEnd(w) + gs.map(g => col(g + "+")).join("") + tcol("Total"));
+  ids.forEach(v => lines.push(nm(v).slice(0, w).padEnd(w) + gs.map(g => col(cell(v, g) || "-")).join("") + tcol(gs.reduce((a, g) => a + cell(v, g), 0))));
+  lines.push("TOTAL".padEnd(w) + gs.map(g => col(ids.reduce((a, v) => a + cell(v, g), 0))).join("") + tcol(orderQty(o)), "```");
   if (o.note) lines.push("", "Note: " + o.note);
   return lines.join("\n");
 }
